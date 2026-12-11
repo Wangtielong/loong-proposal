@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>3D 空间提案 · Loong Proposal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;600;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F8F9FA;
+    --sheet: #FFFFFF;
+    --ink: #1c2026;
+    --ink2: rgba(28, 32, 38, .66);
+    --mute: rgba(28, 32, 38, .44);
+    --hair: rgba(28, 32, 38, .14);
+    --klein: #002FA7;
+    --sans: -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+    --serif: 'Source Han Serif SC', 'Source Han Serif CN', 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'STSong', 'SimSun', serif;
+    --mono: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+    --ease: cubic-bezier(.22, .61, .36, 1);
+    --easeIO: cubic-bezier(.65, .05, .25, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--paper); color: var(--ink);
+    font-family: var(--sans); -webkit-font-smoothing: antialiased;
+    user-select: none; -webkit-user-select: none;
+    transition: background .9s ease;
+  }
+  body.night { background: #1d273b; }
+
+  /* ---------- stage layers ---------- */
+  #stage { position: fixed; inset: 0; z-index: 1; opacity: 0; transition: opacity .9s ease; }
+  body.show-3d #stage { opacity: 1; }
+  #stage canvas { position: fixed; inset: 0; width: 100vw !important; height: 100vh !important; display: block; }
+
+  #cadWrap { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 1; transition: opacity 1.0s var(--ease) .1s; }
+  body.hide-cad #cadWrap { opacity: 0; transition: opacity .85s ease .05s; }
+  #cadSvg { width: 100vw; height: 100vh; display: block; overflow: visible; }
+
+  #plateWrap { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; visibility: hidden;
+    transition: opacity 1.05s var(--ease), visibility 1.05s linear; }
+  #plateWrap.on { opacity: 1; visibility: visible; }
+  #plateWrap img { position: absolute; inset: 0; width: 100vw; height: 100vh; object-fit: cover; display: block;
+    opacity: 0; transition: opacity 1.15s var(--ease); }
+  #plateWrap img.on { opacity: 1; }
+
+  #hl { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 4; pointer-events: none; overflow: visible; }
+  #hl text { font-family: var(--sans); }
+  #tint { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; mix-blend-mode: multiply; }
+
+  /* ---------- CAD drawing: four design steps switched by class ---------- */
+  #cadSvg text { font-family: var(--sans); }
+  #cadSvg .lay { opacity: 0; transition: opacity .75s var(--ease); }
+  #cadSvg .L-sheet { transition: opacity .85s var(--ease); }
+  #cadSvg.m0 .L-sheet { opacity: 0; }
+  #cadSvg:not(.m0) .L-orig, #cadSvg:not(.m0) .L-open, #cadSvg:not(.m0) .L-sign { opacity: 1; }
+  #cadSvg .L-orig .wp { opacity: 0; transition: opacity .85s var(--ease); }
+  #cadSvg:not(.m0) .L-orig .wp { opacity: 1; transition-delay: var(--d, 0s); }
+  #cadSvg .slabL { stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset 0s; }
+  #cadSvg:not(.m0) .slabL { stroke-dashoffset: 0; transition: stroke-dashoffset 1.5s var(--easeIO) .08s; }
+  #cadSvg.m1 .L-dim, #cadSvg.m2 .L-dim { opacity: 1; }
+  #cadSvg.m3 .L-dim { opacity: .45; }
+  #cadSvg.m1 .L-light { opacity: 1; transition-delay: .85s; }
+  #cadSvg .gHi { opacity: 0; transition: opacity .65s ease; }
+  #cadSvg.m1 .gHi { opacity: 1; transition-delay: 1.0s; }
+  #cadSvg.m2 .L-new, #cadSvg.m3 .L-new, #cadSvg.m4 .L-new { opacity: 1; }
+  #cadSvg .L-new .np { stroke-dasharray: 1 1; stroke-dashoffset: 1; fill-opacity: 0;
+    transition: stroke-dashoffset .35s ease, fill-opacity .3s ease, stroke .6s ease, fill .6s ease; }
+  #cadSvg.m2 .L-new .np, #cadSvg.m3 .L-new .np, #cadSvg.m4 .L-new .np { stroke-dashoffset: 0; fill-opacity: 1;
+    transition: stroke-dashoffset 1.2s var(--easeIO) var(--d, 0s), fill-opacity .65s ease calc(var(--d, 0s) + .9s), stroke .75s ease, fill .75s ease; }
+  #cadSvg.m3 .L-new .np, #cadSvg.m4 .L-new .np { stroke: #1c2026; fill: #1c2026; transition-delay: 0s; }
+  #cadSvg.m2 .L-door, #cadSvg.m3 .L-door, #cadSvg.m4 .L-door { opacity: 1; }
+  #cadSvg.m2 .L-door { transition-delay: 1.4s; }
+  #cadSvg.m2 .L-zone { opacity: 1; transition: opacity 1.0s var(--ease) 1.1s; }
+  #cadSvg.m3 .L-zone { opacity: .30; }
+  #cadSvg.m4 .L-zone { opacity: 0; }
+  #cadSvg.m2 .L-zax { opacity: 1; transition-delay: 1.3s; }
+  #cadSvg .zTag { opacity: 0; transition: opacity .55s ease; }
+  #cadSvg.m2 .zTag { opacity: 1; transition: opacity .85s ease 2.0s; }
+  #cadSvg.m3 .L-furn { opacity: 1; }
+  #cadSvg .L-furn > g { opacity: 0; transition: opacity .5s ease; }
+  #cadSvg.m3 .L-furn > g, #cadSvg.m4 .L-furn > g { opacity: 1; }
+  #cadSvg.m3 .L-furn > g { transition: opacity .85s var(--ease) var(--d, 0s); }
+  #cadSvg.m2 .L-label { opacity: .78; transition-delay: 1.8s; }
+  #cadSvg.m3 .L-label { opacity: 1; transition-delay: 1.2s; }
+  #cadSvg .L-label .re { opacity: 0; transition: opacity .55s ease; }
+  #cadSvg.m3 .L-label .re, #cadSvg.m4 .L-label .re { opacity: 1; }
+  #cadSvg.m4 .L-orig, #cadSvg.m4 .L-new { opacity: .24; }
+  #cadSvg.m4 .L-open, #cadSvg.m4 .L-door { opacity: .28; }
+  #cadSvg.m4 .L-furn { opacity: .15; }
+  #cadSvg.m4 .L-label { opacity: .48; }
+  #cadSvg.m4 .L-circ { opacity: 1; }
+  #cadSvg .drw { stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset 0s; }
+  #cadSvg.m4 .drw { stroke-dashoffset: 0; transition: stroke-dashoffset 1.55s cubic-bezier(.45, .05, .25, 1) .25s; }
+  #cadSvg.m4 .drw.d2 { transition-delay: .75s; }
+  #cadSvg .srvL { opacity: 0; transition: opacity 0s; }
+  #cadSvg.m4 .srvL { opacity: 1; transition: opacity .55s ease 1.05s; }
+  #cadSvg .cArr { opacity: 0; transition: opacity 0s; }
+  #cadSvg.m4 .cArr.a1 { opacity: 1; transition: opacity .32s ease 1.72s; }
+  #cadSvg.m4 .cArr.a2 { opacity: 1; transition: opacity .32s ease 2.22s; }
+  #cadSvg.m4 .cArr.aS { opacity: 1; transition: opacity .35s ease 1.38s; }
+  #cadSvg .cdot { opacity: 0; transition: opacity .45s ease; }
+  #cadSvg.m4 .cdot { opacity: 1; transition-delay: 1.7s; }
+
+  /* ---------- cover ---------- */
+  #coverFilm {
+    position: fixed; inset: 0; z-index: 6; pointer-events: none;
+    opacity: 0; visibility: hidden; background: #f2f3f5;
+    transition: opacity 1.15s var(--ease), visibility 0s linear 1.15s;
+  }
+  body.cover-on #coverFilm { opacity: 1; visibility: visible; transition: opacity 1.2s var(--ease), visibility 0s; }
+  #film { position: absolute; inset: 0; overflow: hidden; }
+  #film .par { position: absolute; inset: -16px; will-change: transform; }
+  .fr { position: absolute; inset: 0; opacity: 0; transition: opacity 2.2s ease-in-out; overflow: hidden; }
+  .fr.on { opacity: 1; }
+  .fr img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; will-change: transform; }
+  #film .veilGlow {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse 44% 28% at 50% 50%, rgba(255, 255, 255, .56) 0%, rgba(255, 255, 255, .24) 52%, rgba(255, 255, 255, 0) 100%);
+  }
+
+  #cover {
+    position: fixed; inset: 0; z-index: 7; pointer-events: none;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; visibility: hidden;
+    transition: opacity .8s ease, visibility 0s linear .8s;
+  }
+  #cover.on { opacity: 1; visibility: visible; transition: opacity .9s ease, visibility 0s; }
+  #cover .stageText {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -46%);
+    margin: 0; text-align: center; color: var(--klein); white-space: nowrap;
+    opacity: 0; filter: blur(3px);
+    transition: opacity .95s var(--ease), transform 1.05s var(--ease), filter .9s ease;
+    text-shadow: 0 2px 26px rgba(255, 255, 255, .78), 0 0 8px rgba(255, 255, 255, .55);
+  }
+  #cover .stageText.show { opacity: 1; transform: translate(-50%, -50%); filter: blur(0); }
+  #cover .stageText.out { opacity: 0; transform: translate(-50%, -54%); filter: blur(3px); }
+  #coverTitle {
+    font-family: var(--serif); font-weight: 900;
+    font-size: clamp(36px, 3.4vw, 52px); line-height: 1.08; letter-spacing: .08em;
+  }
+  #coverSlogan {
+    font-family: var(--serif); font-weight: 300;
+    font-size: clamp(18px, 1.65vw, 25px); line-height: 1.45; letter-spacing: .05em;
+  }
+
+  /* ---------- compact global typography ---------- */
+  .fadeUI { opacity: 0; transform: translateY(4px); pointer-events: none;
+    transition: opacity .3s ease, transform .35s ease; }
+  .fadeUI.on { opacity: 1; transform: none; pointer-events: auto;
+    transition: opacity .65s ease .2s, transform .75s var(--ease) .2s; }
+
+  #chap {
+    position: fixed; z-index: 7; left: 3.6vw; top: 4.4vh; white-space: nowrap;
+    font: 700 15px/1 var(--serif); letter-spacing: .04em; color: var(--ink);
+  }
+  #chap .no { margin-right: 7px; font: 500 10.5px/1 var(--mono); letter-spacing: .02em; color: var(--klein); vertical-align: 1px; }
+  #chap small { margin-left: 8px; font: 400 9.5px/1 var(--mono); letter-spacing: .05em; color: var(--mute); vertical-align: 1px; }
+  body.night:not(.plate-on) #chap { color: rgba(255, 255, 255, .92); }
+  body.night:not(.plate-on) #chap small { color: rgba(255, 255, 255, .58); }
+  body.night:not(.plate-on) #chap .no { color: #9db4ff; }
+  body.plate-on #chap { color: rgba(255, 255, 255, .94); text-shadow: 0 1px 14px rgba(0, 0, 0, .28); }
+  body.plate-on #chap small { color: rgba(255, 255, 255, .72); }
+  body.plate-on #chap .no { color: rgba(255, 255, 255, .86); }
+
+  #legend {
+    position: fixed; z-index: 7; left: 3.6vw; bottom: 5.2vh;
+    font: 400 11px/1 var(--sans); letter-spacing: .02em; color: var(--ink2);
+  }
+  .lg { display: none; align-items: center; gap: 14px; white-space: nowrap; }
+  .lg.on { display: flex; }
+  .lg span { display: inline-flex; align-items: center; gap: 6px; }
+  .lg b { font: 400 10.5px/1 var(--mono); letter-spacing: .02em; color: var(--mute); font-weight: 400; margin-left: 1px; }
+  .lg b.k { color: var(--klein); }
+  .sw { display: inline-block; width: 13px; height: 9px; flex: none; }
+  .sw.pub { background: rgba(0, 47, 167, .16); box-shadow: inset 0 0 0 1px rgba(0, 47, 167, .85); }
+  .sw.pri { background: rgba(28, 32, 38, .10); box-shadow: inset 0 0 0 .8px rgba(28, 32, 38, .55); }
+  .sw.wall { background: var(--ink); }
+  .sw.nw { background: #757c87; box-shadow: inset 0 0 0 1px var(--klein); }
+  .sw.kl { background: var(--klein); }
+  .ln { display: inline-block; width: 18px; height: 0; border-top: 2.6px solid var(--klein); flex: none; }
+  .ln.ink { border-top: 2.2px solid var(--ink); }
+  .ln.srv { border-top: 2.2px dashed #b56527; }
+  .ln.ax { border-top: 1.6px dashed var(--klein); }
+  .ln.gl { border-top: 2.4px solid rgba(0, 47, 167, .85); }
+
+  /* ---------- storage ---------- */
+  #stor { position: fixed; z-index: 8; right: 3.6vw; bottom: 5.2vh; text-align: right; }
+  #stor .tog { margin-top: 0; justify-content: flex-end; gap: 14px; }
+  #stor .tog button { padding-bottom: 5px; border-bottom: 1px solid transparent; }
+  #stor .tog button.on { color: var(--klein); border-bottom-color: var(--klein); }
+  #stor .hint { margin-top: 8px; font: 400 10px/1 var(--sans); letter-spacing: .02em; color: var(--mute); }
+
+  /* ---------- solar ---------- */
+  #solar { position: fixed; z-index: 8; left: 50%; bottom: 7.4vh; width: min(520px, 56vw); transform: translateX(-50%); }
+  #solar.on { transform: translateX(-50%); transition-delay: 1.6s, 1.6s; }
+  #solar:not(.on) { transform: translate(-50%, 5px); }
+  .seasons { display: flex; justify-content: center; gap: 20px; margin-bottom: 16px; }
+  .seasons button { all: unset; cursor: pointer; font: 400 11.5px/1 var(--sans); letter-spacing: .04em; color: var(--mute);
+    padding-bottom: 5px; border-bottom: 1px solid transparent; transition: color .25s, border-color .25s; }
+  .seasons button:hover { color: var(--ink); }
+  .seasons button.on { color: var(--ink); border-bottom-color: var(--klein); }
+  .axis { position: relative; height: 22px; cursor: pointer; }
+  .axis .tr { position: absolute; left: 0; right: 0; top: 10px; height: 1px; background: var(--hair); }
+  .axis .fl { position: absolute; left: 0; top: 10px; height: 1px; background: var(--klein); }
+  .axis .tk { position: absolute; top: 7px; width: 1px; height: 7px; background: rgba(28, 32, 38, .3); }
+  .axis .kn { position: absolute; top: 10px; width: 7px; height: 7px; margin: -3px 0 0 -3.5px; border-radius: 50%; background: var(--klein); }
+  .axis .lb { position: absolute; top: 22px; transform: translateX(-50%); font: 400 9.5px/1 var(--mono); letter-spacing: .02em; color: var(--mute); }
+  .readout { margin-top: 24px; text-align: center; font: 400 10.5px/1 var(--mono); letter-spacing: .03em; color: var(--ink2); }
+
+  /* ---------- split moodboard ---------- */
+  #wall { position: fixed; z-index: 6; top: 0; bottom: 0; left: 53vw; right: 0;
+    display: flex; gap: 3px; overflow: hidden; visibility: hidden; opacity: 0;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 7vh, #000 calc(100% - 7vh), transparent 100%);
+            mask-image: linear-gradient(to bottom, transparent 0, #000 7vh, #000 calc(100% - 7vh), transparent 100%); }
+  #wall .col { flex: 1 1 0; min-width: 0; position: relative; }
+  #wall .rail { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+  #wall .it { position: relative; margin: 0 0 3px; overflow: hidden; cursor: default;
+    transition: filter .8s ease, opacity .8s ease; }
+  #wall .it img { display: block; width: 100%; height: auto; background: #eceef1; transition: transform 1.4s var(--ease); }
+  #wall .it .kw { position: absolute; left: 12px; bottom: 11px; color: #fff;
+    font: 400 11px/1 var(--sans); letter-spacing: .04em; white-space: nowrap; text-shadow: 0 1px 10px rgba(0, 0, 0, .38);
+    opacity: 0; transform: translateY(4px); transition: opacity .4s ease, transform .55s var(--ease); pointer-events: none; }
+  #wall.focus .it { filter: saturate(.55) contrast(.94); opacity: .86; }
+  #wall.focus .it.on { filter: none; opacity: 1; }
+  #wall .it.on img { transform: scale(1.04); }
+  #wall .it.on .kw { opacity: 1; transform: none; transition-delay: .06s; }
+
+  #liv { position: fixed; z-index: 8; left: 3.6vw; bottom: 6.4vh; width: 42vw; }
+  .swBar { display: flex; width: 220px; height: 2px; gap: 2px; pointer-events: auto; cursor: default; }
+  .swBar i { display: block; height: 100%; transition: opacity .3s, transform .3s; transform-origin: 50% 100%; }
+  .swBar.dim i { opacity: .28; }
+  .swBar.dim i.on { opacity: 1; transform: scaleY(2.2); }
+  .swCap { margin-top: 8px; font: 400 10.5px/1.35 var(--sans); letter-spacing: .02em; color: var(--mute); white-space: nowrap; }
+  .tog { margin-top: 11px; display: flex; gap: 16px; }
+  body.night-only .swBar, body.night-only .swCap { display: none; }
+  .tog button { all: unset; cursor: pointer; font: 400 11px/1 var(--sans); letter-spacing: .04em; color: var(--mute); transition: color .25s, border-color .25s; }
+  .tog button:hover, .tog button.on { color: var(--ink); }
+  body.night .swCap, body.night .tog button { color: rgba(255, 255, 255, .52); }
+  body.night .tog button:hover, body.night .tog button.on { color: #fff; }
+
+  /* ---------- dots ---------- */
+  #dots { position: fixed; z-index: 9; left: 50vw; bottom: 2.8vh; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 8px; padding: 6px;
+    transition: left .85s var(--ease), opacity .6s ease; }
+  body.split #dots { left: 26.5vw; }
+  body.cover-on #dots { opacity: 0; pointer-events: none; }
+  #dots button { all: unset; cursor: pointer; width: 5px; height: 5px; border-radius: 99px; background: rgba(28, 32, 38, .22);
+    transition: width .4s var(--ease), background .3s ease; }
+  #dots button:hover { background: rgba(28, 32, 38, .55); }
+  #dots button.on { width: 18px; background: var(--klein); }
+  body.night #dots button, body.plate-on:not(.end-on) #dots button { background: rgba(255, 255, 255, .48); box-shadow: 0 0 6px rgba(0,0,0,.14); }
+  body.night #dots button.on, body.plate-on:not(.end-on) #dots button.on { background: rgba(255, 255, 255, .96); }
+
+  #veil { position: fixed; inset: 0; z-index: 20; background: var(--paper); pointer-events: none; opacity: 1; transition: opacity .8s ease; }
+  body.ready #veil { opacity: 0; }
+  body.shot #veil, body.shot .fadeUI, body.shot #ending, body.shot #ending *, body.shot #cover .stageText { transition: none !important; }
+  body.record #dots, body.record #freeBtn, body.record #freeHud { display: none !important; }
+
+  /* ---------- digital twin free explorer mode ---------- */
+  #freeBtn {
+    position: fixed; z-index: 12; right: 3.6vw; top: 3.8vh;
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 14px; border-radius: 99px; cursor: pointer;
+    border: 1px solid rgba(28, 32, 38, .14);
+    background: rgba(255, 255, 255, .86);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    color: var(--ink); font: 500 11.5px/1 var(--sans); letter-spacing: .04em;
+    box-shadow: 0 2px 12px rgba(15, 20, 30, .06);
+    transition: opacity .45s ease, background .28s ease, color .28s ease, border-color .28s ease, transform .2s ease;
+  }
+  #freeBtn:hover { border-color: rgba(0, 47, 167, .45); color: var(--klein); transform: translateY(-1px); }
+  #freeBtn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.5; flex: none; }
+  body.cover-on #freeBtn, body.end-on:not(.free-on) #freeBtn { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+  body.plate-on:not(.free-on) #freeBtn, body.night #freeBtn {
+    background: rgba(18, 24, 36, .62); border-color: rgba(255, 255, 255, .24); color: rgba(255, 255, 255, .94);
+    box-shadow: 0 2px 14px rgba(0, 0, 0, .24);
+  }
+  body.plate-on:not(.free-on) #freeBtn:hover, body.night #freeBtn:hover {
+    background: rgba(18, 24, 36, .82); border-color: rgba(255, 255, 255, .52); color: #fff;
+  }
+  body.free-on #freeBtn {
+    background: var(--klein); border-color: var(--klein); color: #fff;
+    box-shadow: 0 4px 18px rgba(0, 47, 167, .28);
+  }
+  body.free-on #freeBtn:hover { background: #0038c7; color: #fff; }
+  body.free-on #stage { opacity: 1 !important; cursor: grab; }
+  body.free-on #stage:active { cursor: grabbing; }
+  body.free-on.pan-mode #stage { cursor: move; }
+  body.free-on #cadWrap, body.free-on #plateWrap, body.free-on #wall, body.free-on #hl,
+  body.free-on #coverFilm, body.free-on #cover, body.free-on #ending, body.free-on #legend, body.free-on #solar,
+  body.free-on #stor, body.free-on #liv, body.free-on #dots {
+    opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
+  }
+
+  /* ---------- final chapter: THE END ---------- */
+  #ending {
+    position: fixed; inset: 0; z-index: 9;
+    background: var(--paper);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; pointer-events: none;
+    opacity: 0; visibility: hidden;
+    transition: opacity 1.15s var(--ease), visibility 0s linear 1.15s;
+  }
+  #ending.on {
+    opacity: 1; visibility: visible; pointer-events: auto;
+    transition: opacity 1.15s var(--ease), visibility 0s;
+  }
+  #ending .vrule {
+    width: 1px; height: 34px; background: rgba(0, 47, 167, .34); margin-bottom: 26px;
+    transform-origin: top center; transform: scaleY(0); opacity: 0;
+    transition: transform .9s var(--ease) .18s, opacity .8s ease .18s;
+  }
+  #ending.on .vrule { transform: scaleY(1); opacity: 1; }
+  #ending .endTitle {
+    margin: 0; font: 700 clamp(38px, 4.6vw, 62px)/1.08 var(--serif);
+    letter-spacing: .24em; padding-left: .24em; color: var(--klein);
+    opacity: 0; transform: translateY(14px);
+    transition: opacity 1.05s var(--ease) .28s, transform 1.05s var(--ease) .28s;
+  }
+  #ending.on .endTitle { opacity: 1; transform: translateY(0); }
+  #ending .hrule {
+    width: 36px; height: 1px; background: rgba(0, 47, 167, .24); margin: 24px 0 20px;
+    opacity: 0; transform: scaleX(0);
+    transition: opacity .85s ease .45s, transform .85s var(--ease) .45s;
+  }
+  #ending.on .hrule { opacity: 1; transform: scaleX(1); }
+  #ending .endName {
+    margin: 0; font: 600 14.5px/1.4 var(--serif); letter-spacing: .18em; padding-left: .18em;
+    color: var(--ink); opacity: 0; transform: translateY(8px);
+    transition: opacity .9s var(--ease) .52s, transform .9s var(--ease) .52s;
+  }
+  #ending.on .endName { opacity: .88; transform: translateY(0); }
+  #ending .endMeta {
+    margin: 7px 0 0; font: 400 10.5px/1.4 var(--mono); letter-spacing: .09em;
+    color: var(--mute); opacity: 0; transform: translateY(8px);
+    transition: opacity .9s var(--ease) .60s, transform .9s var(--ease) .60s;
+  }
+  #ending.on .endMeta { opacity: .82; transform: translateY(0); }
+  #ending .endActs {
+    margin-top: 38px; display: flex; align-items: center; gap: 10px;
+    opacity: 0; transform: translateY(10px);
+    transition: opacity .9s var(--ease) .75s, transform .9s var(--ease) .75s;
+  }
+  #ending.on .endActs { opacity: 1; transform: translateY(0); }
+  #ending .endActs button {
+    all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 18px; border-radius: 99px;
+    font: 500 11.5px/1 var(--sans); letter-spacing: .05em;
+    border: 1px solid rgba(28, 32, 38, .14); color: var(--ink2);
+    background: rgba(255, 255, 255, .72);
+    transition: border-color .24s ease, color .24s ease, background .24s ease, transform .2s ease;
+  }
+  #ending .endActs button:hover { border-color: rgba(0, 47, 167, .48); color: var(--klein); transform: translateY(-1px); }
+  #ending .endActs button.pri { background: var(--klein); border-color: var(--klein); color: #fff; }
+  #ending .endActs button.pri:hover { background: #0038c7; border-color: #0038c7; color: #fff; }
+
+  #freeHud {
+    position: fixed; z-index: 12; left: 50%; bottom: 4.2vh; transform: translate(-50%, 8px);
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity .45s var(--ease), transform .45s var(--ease), visibility 0s linear .45s;
+  }
+  body.free-on #freeHud {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0);
+    transition: opacity .45s var(--ease) .1s, transform .45s var(--ease) .1s, visibility 0s;
+  }
+  #freeHud .bar {
+    display: flex; align-items: center; gap: 4px; padding: 5px 7px; border-radius: 99px;
+    background: rgba(255, 255, 255, .90); border: 1px solid rgba(28, 32, 38, .12);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 6px 26px rgba(15, 20, 30, .10);
+  }
+  body.night #freeHud .bar {
+    background: rgba(18, 26, 40, .84); border-color: rgba(255, 255, 255, .18);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .38);
+  }
+  #freeHud button {
+    all: unset; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    height: 30px; padding: 0 12px; border-radius: 99px;
+    font: 500 11.5px/1 var(--sans); letter-spacing: .03em; color: var(--ink2);
+    transition: background .22s ease, color .22s ease;
+  }
+  #freeHud button:hover { background: rgba(28, 32, 38, .06); color: var(--ink); }
+  #freeHud button.on { background: var(--klein); color: #fff; }
+  body.night #freeHud button { color: rgba(255, 255, 255, .74); }
+  body.night #freeHud button:hover { background: rgba(255, 255, 255, .10); color: #fff; }
+  body.night #freeHud button.on { background: #3b6ef6; color: #fff; }
+  #freeHud .sep { width: 1px; height: 15px; background: rgba(28, 32, 38, .12); margin: 0 3px; }
+  body.night #freeHud .sep { background: rgba(255, 255, 255, .16); }
+  #freeHud .ic { width: 30px; padding: 0; font: 500 15px/1 var(--mono); }
+  #freeHud .hint { font: 400 10px/1 var(--sans); letter-spacing: .04em; color: var(--mute); white-space: nowrap; }
+  body.night #freeHud .hint { color: rgba(255, 255, 255, .52); }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"
+} }
+</script>
+</head>
+<body class="cover-on">
+<div id="stage"></div>
+<div id="cadWrap"><svg id="cadSvg" class="m0" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<div id="plateWrap"></div>
+<div id="tint"></div>
+<svg id="hl" xmlns="http://www.w3.org/2000/svg"></svg>
+<div id="wall"></div>
+
+<section id="coverFilm" aria-hidden="true">
+  <div id="film"><div class="par" id="filmPar"></div><div class="veilGlow"></div></div>
+</section>
+
+<section id="cover">
+  <h1 id="coverTitle" class="stageText"></h1>
+  <p id="coverSlogan" class="stageText"></p>
+</section>
+
+<section id="ending" aria-label="终章">
+  <i class="vrule"></i>
+  <h2 class="endTitle">THE END</h2>
+  <i class="hrule"></i>
+  <p class="endName" id="endName"></p>
+  <p class="endMeta" id="endMeta"></p>
+  <div class="endActs">
+    <button id="endRestart" type="button">重新浏览</button>
+    <button id="endTwin" type="button" class="pri">进入数字孪生</button>
+  </div>
+</section>
+
+<div id="chap" class="fadeUI"><span class="no" id="chapN"></span><span id="chapT"></span><small id="chapS"></small></div>
+
+<div id="legend" class="fadeUI">
+  <div class="lg" data-b="1">
+    <span><i class="sw wall"></i>原始结构墙</span>
+    <span id="lgGlassWrap"><i class="ln gl"></i><span id="lgGlassLabel">主采光面</span><b class="k" id="lgGlass"></b></span>
+    <span>外围尺寸<b id="lgSize"></b></span>
+  </div>
+  <div class="lg" data-b="2">
+    <span><i class="sw pub"></i><span id="lgPubLabel">动区</span><b class="k" id="lgPub"></b></span>
+    <span><i class="sw pri"></i><span id="lgPriLabel">静区</span><b id="lgPri"></b></span>
+    <span><i class="ln ax"></i>分界轴</span>
+    <span><i class="sw nw"></i>新砌隔墙</span>
+  </div>
+  <div class="lg" data-b="3">
+    <span>家具图块<b id="lgFurn"></b></span>
+    <span>功能房间<b id="lgRooms"></b></span>
+  </div>
+  <div class="lg" data-b="4">
+    <span><i class="ln"></i>归家</span>
+    <span><i class="ln ink"></i>私密</span>
+    <span><i class="ln srv"></i>家政</span>
+  </div>
+  <div class="lg" data-b="6">
+    <span><i class="sw kl"></i>收纳柜体<b class="k" id="lgStor"></b></span>
+    <span>总容积<b class="k" id="lgVol"></b></span>
+  </div>
+</div>
+
+<div id="stor" class="fadeUI">
+  <div class="tog"><button id="btnInPlace">原位</button><button id="btnArray" class="on">阵列</button></div>
+  <div class="hint">悬停分组追溯来源</div>
+</div>
+
+<div id="solar" class="fadeUI">
+  <div class="seasons">
+    <button data-season="winter" class="on">冬至</button>
+    <button data-season="equinox">春秋分</button>
+    <button data-season="summer">夏至</button>
+  </div>
+  <div class="axis" id="axis"><div class="tr"></div><div class="fl" id="axFill"></div><div class="kn" id="axKnob"></div></div>
+  <div class="readout" id="readout"></div>
+</div>
+
+<div id="liv" class="fadeUI">
+  <div class="swBar" id="swBar"></div>
+  <div class="swCap" id="swCap"></div>
+  <div class="tog"><button id="btnLook">日 / 夜</button><button id="btnCurtain">帘</button></div>
+</div>
+
+<nav id="dots" aria-label="章节"></nav>
+
+<button id="freeBtn" type="button" title="随时切换 3D 数字孪生自由浏览">
+  <svg viewBox="0 0 16 16"><path d="M8 1.6 14 5v6l-6 3.4L2 11V5l6-3.4Z"/><path d="M2 5l6 3.4L14 5M8 8.4V14.4"/></svg>
+  <span id="freeBtnTxt">数字孪生</span>
+</button>
+
+<div id="freeHud" aria-label="3D 数字孪生交互工具栏">
+  <div class="bar">
+    <button id="freeRot" type="button" class="on" title="左键旋转视角">旋转</button>
+    <button id="freePan" type="button" title="左键平移拖拽模型（或按住空格/右键拖动）">平移</button>
+    <span class="sep"></span>
+    <button id="freeDay" type="button" class="on">日间</button>
+    <button id="freeNight" type="button">夜景</button>
+    <span class="sep"></span>
+    <button id="freeDoors" type="button" title="一键开合全部门体（也可直接点击 3D 门扇）">门</button>
+    <button id="freeCurtain" type="button" title="一键开合全部窗帘">窗帘</button>
+    <span class="sep"></span>
+    <button id="freeTour" type="button" title="第一人称小人全屋漫游（同步联动灯光、窗帘与门体）">第一人称漫游</button>
+    <span class="sep"></span>
+    <button id="freeZoomIn" type="button" class="ic" title="放大">＋</button>
+    <button id="freeZoomOut" type="button" class="ic" title="缩小">－</button>
+    <button id="freeReset" type="button" title="复位全景视角">复位</button>
+  </div>
+  <div class="hint">平移或按住空格/右键拖拽看角落 · 点击门扇单独开关 · 第一人称漫游看小人穿行全屋 · ESC 返回</div>
+</div>
+
+<div id="veil"></div>
+<script>
+  {
+    const q = new URLSearchParams(location.search);
+    if (q.get('record') === '1') document.body.classList.add('record');
+    if (q.has('shot')) document.body.classList.add('shot');
+  }
+</script>
+<script type="module" src="js/w/proposal-app.js"></script>
+</body>
+</html>

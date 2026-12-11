@@ -1,0 +1,207 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Loong Proposal Data Schema",
+  "description": "Data-driven configuration consumed by templates/js/w/proposal-app.js alongside data/white.json.",
+  "type": "object",
+  "required": ["meta", "geo", "plan", "circulation", "entry", "spaces"],
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": ["name", "slogan", "confirmedByUser"],
+      "properties": {
+        "name": { "type": "string", "description": "项目正式案名，如 '铁龙之家'" },
+        "slogan": { "type": "string", "description": "封面第二幕精神主旨句" },
+        "floor": { "type": "string", "description": "主汇报楼层 key，默认取 white.json 首层如 '1F'" },
+        "areaSqm": { "type": "number", "description": "展示建筑面积（可选，省略则由楼板多边形自动计算）" },
+        "confirmedByUser": { "type": "boolean", "description": "用户已二次确认动线方向、展示空间与材质总纲后设为 true" }
+      }
+    },
+    "geo": {
+      "type": "object",
+      "required": ["city", "lat", "southDir"],
+      "properties": {
+        "city": { "type": "string", "description": "城市名，如 '深圳 · 南山'" },
+        "cityEn": { "type": "string", "description": "英文城市标识，如 'SHENZHEN'" },
+        "lat": { "type": "number", "minimum": -66.5, "maximum": 66.5, "description": "真实纬度（北纬为正）" },
+        "lon": { "type": "number" },
+        "southDir": { "type": "string", "enum": ["-Z", "+Z", "-X", "+X"], "description": "平面图哪一侧为正南：-Z(图面上方) / +Z(下方) / -X(左侧) / +X(右侧)" }
+      }
+    },
+    "cover": {
+      "type": "object",
+      "properties": {
+        "slides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["src"],
+            "properties": {
+              "src": { "type": "string" },
+              "pan": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+              "pos": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "properties": {
+        "structureLayers": { "type": "array", "items": { "type": "string" } },
+        "zoneSplit": {
+          "type": "object",
+          "required": ["axis", "at", "publicSide"],
+          "properties": {
+            "axis": { "type": "string", "enum": ["x", "z"] },
+            "at": { "type": "number", "description": "动静分界轴世界坐标（米）" },
+            "publicSide": { "type": "integer", "enum": [-1, 1], "description": "+1 表示坐标大于 at 的一侧为动区，-1 反之" },
+            "publicLabel": { "type": "string", "default": "动区" },
+            "privateLabel": { "type": "string", "default": "静区" }
+          }
+        },
+        "labelOverrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "zh": { "type": "string" },
+              "en": { "type": "string" },
+              "pos": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+              "hidden": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "circulation": {
+      "type": "object",
+      "required": ["public"],
+      "properties": {
+        "public": { "type": "array", "items": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 } } },
+        "private": { "type": "array", "items": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 } } },
+        "service": { "type": "array", "items": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 } } },
+        "nodes": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 } }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "en": { "type": "string" },
+              "matchRooms": { "type": "array", "items": { "type": "string" } },
+              "box": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+              "types": { "type": "array", "items": { "type": "string" } },
+              "fallback": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "required": ["doorId", "outside", "threshold", "foyer"],
+      "properties": {
+        "doorId": { "type": "string", "description": "white.json doors[] 中的入户门 ID" },
+        "outside": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "threshold": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "foyer": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+      }
+    },
+    "spaces": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "camera", "swatches", "refs", "renders"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "en": { "type": "string" },
+          "openDoors": { "type": "array", "items": { "type": "string" } },
+          "walkWaypoints": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 } },
+          "camera": {
+            "type": "object",
+            "required": ["eye", "lookAt", "fov"],
+            "properties": {
+              "eye": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+              "lookAt": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+              "fov": { "type": "number", "minimum": 28, "maximum": 65 }
+            }
+          },
+          "visionFan": {
+            "type": "object",
+            "properties": {
+              "halfAngleDeg": { "type": "number" },
+              "radius": { "type": "number" },
+              "maxLateral": { "type": "number" },
+              "badgeAnchor": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+            }
+          },
+          "heroPose": {
+            "type": "object",
+            "properties": {
+              "az": { "type": "number" },
+              "el": { "type": "number" },
+              "h": { "type": "number" },
+              "target": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+            }
+          },
+          "swatchSummary": { "type": "string" },
+          "swatches": {
+            "type": "array",
+            "minItems": 4,
+            "items": {
+              "type": "object",
+              "required": ["key", "weight", "color", "caption"],
+              "properties": {
+                "key": { "type": "string" },
+                "weight": { "type": "number" },
+                "color": { "type": "string" },
+                "caption": { "type": "string" }
+              }
+            }
+          },
+          "refs": {
+            "type": "array",
+            "minItems": 4,
+            "items": {
+              "type": "object",
+              "required": ["src", "kw", "sw", "tag"],
+              "properties": {
+                "id": { "type": ["string", "number"] },
+                "src": { "type": "string" },
+                "aspect": { "type": "number" },
+                "kw": { "type": "string" },
+                "sw": { "type": "string" },
+                "pt": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+                "tag": { "type": "string" }
+              }
+            }
+          },
+          "renders": {
+            "type": "object",
+            "required": ["base", "day"],
+            "properties": {
+              "base": { "type": "string" },
+              "day": { "type": "string" },
+              "night": { "type": "string" },
+              "dayTitle": { "type": "string" },
+              "daySub": { "type": "string" },
+              "nightTitle": { "type": "string" },
+              "nightSub": { "type": "string" },
+              "dayPromptNotes": { "type": "string" },
+              "nightPromptNotes": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

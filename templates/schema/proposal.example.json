@@ -1,0 +1,102 @@
+{
+  "meta": {
+    "name": "云栖大宅",
+    "slogan": "让光成为第一种材料，让秩序安放日常",
+    "floor": "1F",
+    "confirmedByUser": true
+  },
+  "geo": {
+    "city": "深圳 · 南山",
+    "cityEn": "SHENZHEN",
+    "lat": 22.53,
+    "lon": 113.93,
+    "southDir": "-Z"
+  },
+  "cover": {
+    "slides": [
+      { "src": "assets/cover_mood/01_plaster_shadow.jpg", "pan": [0.85, -0.35], "pos": "50% 50%" },
+      { "src": "assets/cover_mood/02_travertine_oak.jpg", "pan": [-0.80, 0.45], "pos": "50% 50%" },
+      { "src": "assets/cover_mood/03_linen_curtain.jpg", "pan": [-0.70, -0.35], "pos": "50% 50%" },
+      { "src": "assets/cover_mood/04_corner_light.jpg", "pan": [0.75, 0.35], "pos": "50% 50%" }
+    ]
+  },
+  "plan": {
+    "structureLayers": ["00-墙体外墙"],
+    "zoneSplit": {
+      "axis": "x",
+      "at": -0.45,
+      "publicSide": 1,
+      "publicLabel": "动区",
+      "privateLabel": "静区"
+    },
+    "labelOverrides": {
+      "女儿房": { "zh": "客卧", "en": "GUEST BEDROOM" }
+    }
+  },
+  "circulation": {
+    "public": [
+      [[5.55, 7.25], [5.55, -3.72], [8.25, -3.72]],
+      [[5.55, 1.65], [3.60, 1.65], [3.60, -5.20]]
+    ],
+    "private": [
+      [[5.55, 2.45], [-8.10, 2.45], [-8.10, -1.00]],
+      [[-8.10, 0.27], [-5.06, 0.27], [-5.06, -1.40]]
+    ],
+    "service": [
+      [[5.55, 2.85], [8.17, 2.85], [8.17, -1.45]]
+    ],
+    "nodes": [[5.55, 2.45]]
+  },
+  "storage": {
+    "groups": [
+      { "id": "masterCloset", "name": "主卧衣帽间", "en": "MASTER SUITE", "matchRooms": ["主卧", "衣帽", "主卫"] },
+      { "id": "entryKitchen", "name": "玄关餐厨", "en": "FOYER · KITCHEN", "matchRooms": ["门厅", "餐厅", "厨房", "家政", "储物", "洗衣"] },
+      { "id": "livingBar", "name": "客厅柜体", "en": "LIVING", "matchRooms": ["客厅", "景观阳台"] },
+      { "id": "bathOther", "name": "卧室卫浴", "en": "BED · BATH", "fallback": true }
+    ]
+  },
+  "entry": {
+    "doorId": "1f-d3",
+    "outside": [5.78, 8.65],
+    "threshold": [5.78, 7.20],
+    "foyer": [5.78, 4.90]
+  },
+  "spaces": [
+    {
+      "id": "living",
+      "name": "客厅",
+      "en": "LIVING ROOM",
+      "openDoors": [],
+      "walkWaypoints": [[5.78, 2.58]],
+      "camera": {
+        "eye": [5.75, 1.48, 2.35],
+        "lookAt": [1.55, 1.48, -3.95],
+        "fov": 44
+      },
+      "visionFan": {
+        "halfAngleDeg": 33,
+        "radius": 8.4,
+        "badgeAnchor": [2.45, -3.55]
+      },
+      "swatchSummary": "52% 微水泥 · 20% 橡木 · 15% 粗纺 · 9% 洞石 · 4% 点睛",
+      "swatches": [
+        { "key": "plaster", "weight": 52, "color": "#d4cabb", "caption": "52% 暖砂微水泥 — 墙面与平顶留白壳体，统一空间静谧底色" },
+        { "key": "oak", "weight": 20, "color": "#a67c52", "caption": "20% 蜂蜜橡木 — 通长矮柜、木地板与边柜的温润骨架" },
+        { "key": "linen", "weight": 15, "color": "#c4b9a9", "caption": "15% 燕麦粗纺 — 雕塑低矮沙发、竖纹休闲椅与手工条纹地毯" },
+        { "key": "stone", "weight": 9, "color": "#cbbda6", "caption": "9% 浅米洞石 — 圆茶几与柱面圆盘壁灯的体块锚点" },
+        { "key": "art", "weight": 4, "color": "#5b7f44", "caption": "4% 草绿点睛 — 克制比例的肌理油画，提亮视觉而不抢戏" }
+      ],
+      "refs": [
+        { "id": 1, "src": "assets/living_refs/01_mood_natural_a.jpg", "aspect": 1.25, "kw": "自然微水泥基调", "sw": "plaster", "pt": [2.60, 0.80, -1.80], "tag": "客厅主体壳体 · 52% 微水泥" },
+        { "id": 2, "src": "assets/living_refs/04_sofa_sculptural.png", "aspect": 1.00, "kw": "雕塑感低矮沙发", "sw": "linen", "pt": [4.51, 0.55, -1.77], "tag": "雕塑低矮沙发 · L 3750 mm" },
+        { "id": 3, "src": "assets/living_refs/06_credenza_oak.png", "aspect": 1.25, "kw": "通长原木开放矮柜", "sw": "oak", "pt": [0.05, 0.50, -1.77], "tag": "通长蜂蜜橡木矮柜 · L 4850 mm" },
+        { "id": 4, "src": "assets/living_refs/05_table_travertine.jpg", "aspect": 1.00, "kw": "洞石方腿圆茶几", "sw": "stone", "pt": [2.20, 0.38, -1.78], "tag": "洞石方腿圆茶几 · Ø 1300 mm" }
+      ],
+      "renders": {
+        "base": "renders_nb3/living_base_16x9.png",
+        "day": "renders_nb3/living_day_2k.jpg",
+        "night": "renders_nb3/living_night_2k.jpg"
+      }
+    }
+  ]
+}
